@@ -1,11 +1,8 @@
 name: be-cd
 
+# EC2 서버를 내린 뒤로 자동 배포 대상이 없어서 수동 실행으로 전환 (Oracle 서버 확보 시 SSH 배포로 다시 설정)
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "backend/**"
-      - ".github/workflows/be-cd.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read

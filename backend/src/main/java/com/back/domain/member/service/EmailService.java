@@ -38,6 +38,19 @@ public class EmailService {
         }
 
         emailRedisRepository.deleteCode(email);
+        emailRedisRepository.saveVerified(email);
+    }
+
+    // 회원가입 API를 직접 호출해 인증을 건너뛰는 것을 막음 (프론트 검사만으로는 우회 가능)
+    public void assertVerified(String email) {
+        if (!emailRedisRepository.isVerified(email)) {
+            throw new ServiceException(HttpStatus.BAD_REQUEST, "이메일 인증을 먼저 완료해 주세요.");
+        }
+    }
+
+    // 가입이 끝나면 인증 표시를 지워서 같은 인증으로 다시 쓰지 못하게 함
+    public void clearVerified(String email) {
+        emailRedisRepository.deleteVerified(email);
     }
 
     private String generateCode() {

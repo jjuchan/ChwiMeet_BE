@@ -1,0 +1,18 @@
+# HTTPS 인증서는 Caddy가 Let's Encrypt로 자동 발급·갱신
+{$DOMAIN} {
+	encode zstd gzip
+
+	# 백엔드로 보낼 경로: REST API, 카카오 OAuth, 채팅 WebSocket, API 문서
+	@backend path /api/* /oauth2/* /login/oauth2/* /ws-chat /ws-chat/* /swagger-ui* /v3/api-docs*
+	handle @backend {
+		reverse_proxy backend:8080 {
+			# SSE(알림) 스트림을 버퍼링 없이 바로 전달
+			flush_interval -1
+		}
+	}
+
+	# 나머지는 전부 프론트(Next.js)
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
