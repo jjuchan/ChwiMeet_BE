@@ -1,0 +1,96 @@
+# ChwiMeet 운영 배포 (Oracle Cloud Always Free ARM VM 1대)
+# 프론트·백엔드를 Caddy 뒤에 한 도메인으로 묶음: / → Next.js, /api 등 → Spring Boot
+# 사용: 서버의 ~/chwimeet 에 이 파일, Caddyfile, .env 를 두고 `docker compose up -d`
+name: chwimeet
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: chwimeet-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data        # HTTPS 인증서 보관 (지우면 재발급됨)
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - backend
+
+  frontend:
+    image: ghcr.io/jjuchan/chwimeet-frontend:latest
+    container_name: chwimeet-frontend
+    restart: unless-stopped
+    mem_limit: 512m
+
+  backend:
+    image: ghcr.io/jjuchan/chwimeet-backend:latest
+    container_name: chwimeet-backend
+    restart: unless-stopped
+    mem_limit: 2g
+    env_file: .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # Caddy가 넘겨준 X-Forwarded-* 헤더로 https·도메인 인식 (OAuth redirect {baseUrl}에 필요)
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      # 프론트·백이 같은 사이트 → SameSite=Lax 쿠키, 도메인 지정 불필요
+      COOKIE_CROSS_SITE: "false"
+      COOKIE_SECURE: "true"
+      TZ: Asia/Seoul
+    volumes:
+      - backend-logs:/app/logs
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mariadb:
+    image: mariadb:11.7
+    container_name: chwimeet-mariadb
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      MARIADB_ROOT_PASSWORD: ${SPRING__DATASOURCE__PASSWORD}
+      MARIADB_DATABASE: chwimeet
+      TZ: Asia/Seoul
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+09:00
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # 외부 포트는 열지 않음 (컨테이너 네트워크 안에서만 접근)
+
+  redis:
+    image: redis:7-alpine
+    container_name: chwimeet-redis
+    restart: unless-stopped
+    mem_limit: 256m
+    command: redis-server --requirepass ${SPRING__REDIS__PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${SPRING__REDIS__PASSWORD}
+
+volumes:
+  caddy-data:
+  caddy-config:
+  backend-logs:
+  mariadb-data:
+  redis-data:

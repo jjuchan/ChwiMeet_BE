@@ -1,0 +1,35 @@
+# 맥(집) 운영용 덮어쓰기 파일 — 기본 docker-compose.yml(Oracle용)은 그대로 두고 다른 부분만 적음
+# 사용: docker compose -f docker-compose.yml -f docker-compose.mac.yml up -d  (deploy/mac/start.sh가 대신 실행)
+# HTTPS는 Tailscale Funnel이 처리 → Caddy는 맥 안에서 HTTP(:80)만 받음
+
+services:
+  caddy:
+    # 443은 Funnel이 받으므로 필요 없음. 127.0.0.1에만 열어서 같은 와이파이의 다른 기기에서도 직접 못 들어오게 함
+    ports: !override
+      - "127.0.0.1:80:80"
+    volumes:
+      - ./Caddyfile.mac:/etc/caddy/Caddyfile:ro
+
+  frontend:
+    # GHCR 이미지 대신 맥에서 직접 빌드 (맥이 arm64라 Oracle ARM과도 호환)
+    pull_policy: build
+    build:
+      context: ../../AIBE3_FinalProject_Team1_FE
+      args:
+        NEXT_PUBLIC_API_BASE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_FRONTEND_BASE_URL: https://${DOMAIN}
+        # 채팅은 SockJS(xhr-streaming)라 wss://가 아니라 https:// 주소를 씀 (useStomp.ts)
+        NEXT_PUBLIC_WS_BASE_URL: https://${DOMAIN}/ws-chat
+        # 토스 결제 클라이언트 키(test_ck_…, 원래 공개되는 값). 시크릿 키는 프론트에 넣지 않음
+        NEXT_PUBLIC_TOSS_CLIENT_KEY: ${NEXT_PUBLIC_TOSS_CLIENT_KEY:-}
+
+  mariadb:
+    # DBeaver 등 맥에서 직접 접속용. 127.0.0.1이라 인터넷·같은 와이파이에서는 접속 불가
+    # (3306은 다른 로컬 프로젝트와 겹칠 수 있어 3307 사용)
+    ports:
+      - "127.0.0.1:3307:3306"
+
+  backend:
+    pull_policy: build
+    build:
+      context: ../backend
