@@ -36,11 +36,11 @@ WORKDIR /app
 # curl 없으면 HEALTHCHECK에서 바로 죽으니까 추가 설치
 RUN apk add --no-cache curl
 
-# 로그 디렉토리 미리 생성
-RUN mkdir -p /app/logs && chmod 755 /app/logs
-
 # non-root 유저
 RUN addgroup -S spring && adduser -S spring -G spring
+
+# 로그 디렉토리 미리 생성 + spring 소유로 (도커 볼륨을 붙이면 처음 만들 때 이 소유권을 그대로 복사함 → root 소유면 Permission denied로 기동 실패)
+RUN mkdir -p /app/logs && chown spring:spring /app/logs && chmod 755 /app/logs
 USER spring:spring
 
 # jar 복사
