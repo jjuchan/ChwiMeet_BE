@@ -109,8 +109,11 @@ cmd_off() {
   ok "caffeinate 해제"
 
   step 4/5 "Docker Desktop 종료"
-  osascript -e 'quit app "Docker"' >/dev/null 2>&1
-  wait_for 60 sh -c '! pgrep -f "Docker.app/Contents" >/dev/null' && ok "Docker 종료" || warn "Docker 종료 대기 시간 초과"
+  # 공식 종료 명령(Docker Desktop 4.37+) → 안 되면 앱 종료 요청으로 대체
+  docker desktop stop >/dev/null 2>&1 || osascript -e 'quit app "Docker Desktop"' >/dev/null 2>&1
+  # Docker Desktop이 내려간 뒤에도 남는 AI 에이전트(cagent) 프로세스 정리
+  sleep 3; pkill -f "Docker.app/Contents/Resources/bin/cagent" 2>/dev/null
+  wait_for 90 sh -c '! pgrep -f "Docker.app/Contents" >/dev/null' && ok "Docker 종료" || warn "Docker 종료 대기 시간 초과"
 
   step 5/5 "Tailscale 연결 끊고 앱 종료"
   tailscale down >/dev/null 2>&1
