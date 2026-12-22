@@ -3,6 +3,8 @@ import org.jooq.meta.jaxb.Generate
 
 val jooqVersion = "3.20.5"
 ext["jooq.version"] = jooqVersion
+// 1.21.3은 최신 Docker Engine을 인식하지 못해 테스트 컨테이너가 뜨지 않음
+ext["testcontainers.version"] = "1.21.4"
 
 plugins {
     java
