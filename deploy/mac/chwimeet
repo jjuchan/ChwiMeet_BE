@@ -32,6 +32,7 @@ step() { printf '\033[1m[%s]\033[0m %s\n' "$1" "$2"; }
 
 docker_up()    { docker info >/dev/null 2>&1; }
 tailscale_up() { tailscale status >/dev/null 2>&1; }
+tailscale_connect() { tailscale up >/dev/null 2>&1 && tailscale_up; }
 
 # 최대 $1초 동안 $2 명령이 성공할 때까지 대기
 wait_for() {
@@ -58,9 +59,9 @@ cmd_on() {
   step 1/5 "Tailscale 실행"
   if ! tailscale_up; then
     open -a Tailscale
-    wait_for 60 tailscale_up || fail "Tailscale이 응답하지 않습니다 (메뉴바 아이콘 확인)"
+    # off가 연결을 끊어 두므로(tailscale down) 앱이 켜져도 저절로 연결되지 않음 → 연결될 때까지 up을 재시도
+    wait_for 60 tailscale_connect || fail "Tailscale이 연결되지 않습니다 (메뉴바 아이콘·로그인 확인)"
   fi
-  tailscale up >/dev/null 2>&1
   ok "Tailscale 연결됨"
 
   step 2/5 "Docker Desktop 실행"
