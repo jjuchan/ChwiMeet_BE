@@ -14,10 +14,22 @@ import org.springframework.web.util.ContentCachingRequestWrapper;
 import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Component
 public class ApiLoggingFilter extends CommonsRequestLoggingFilter {
+
+    // 로그에 남기면 안 되는 JSON 필드(password, newPassword, accessToken, clientSecret 등)의 값을 가림
+    private static final Pattern SENSITIVE_JSON_FIELD = Pattern.compile(
+            "(\"[A-Za-z_]*(?i:password|secret|token)[A-Za-z_]*\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"");
+
+    static String maskSensitive(String payload) {
+        if (payload == null || payload.isEmpty()) {
+            return payload;
+        }
+        return SENSITIVE_JSON_FIELD.matcher(payload).replaceAll("$1\"****\"");
+    }
 
     @Override
     protected boolean shouldLog(HttpServletRequest request) {
@@ -84,7 +96,7 @@ public class ApiLoggingFilter extends CommonsRequestLoggingFilter {
 
         if (isIncludePayload()) {
             String payload = getMessagePayload(request);
-            msg.append("body=").append(payload);
+            msg.append("body=").append(maskSensitive(payload));
         }
 
         msg.append("]");

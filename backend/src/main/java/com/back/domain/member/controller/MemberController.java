@@ -33,7 +33,9 @@ public class MemberController implements MemberApi{
     public ResponseEntity<RsData<MemberDto>> join(
             @Valid @RequestBody MemberJoinReqBody reqBody
     ) {
-        Member member =memberService.join(reqBody);
+        emailService.assertVerified(reqBody.email());
+        Member member = memberService.join(reqBody);
+        emailService.clearVerified(reqBody.email());
         MemberDto memberDto = memberService.toMemberDto(member);
         return ResponseEntity.status(201).body(new RsData<>(HttpStatus.CREATED, "회원가입 되었습니다.", memberDto));
     }

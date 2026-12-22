@@ -1,0 +1,29 @@
+# 맥 운영용 Caddyfile — HTTPS(인증서)는 Tailscale Funnel이 처리하고, Caddy는 HTTP로 경로만 나눔
+# Oracle로 옮기면 원래 Caddyfile(자동 HTTPS)을 사용
+{
+	auto_https off
+}
+
+:80 {
+	encode zstd gzip
+
+	# 백엔드로 보낼 경로: REST API, 카카오 OAuth, 채팅 WebSocket, API 문서 (원래 Caddyfile과 동일)
+	@backend path /api/* /oauth2/* /login/oauth2/* /ws-chat /ws-chat/* /swagger-ui* /v3/api-docs*
+	handle @backend {
+		reverse_proxy backend:8080 {
+			# SSE(알림) 스트림을 버퍼링 없이 바로 전달
+			flush_interval -1
+			# 바깥은 https인데 Caddy는 http로 받으므로, 스프링이 https 주소로 인식하도록 알려 줌
+			# (카카오 redirect_uri {baseUrl}이 http로 만들어지는 문제 방지)
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$DOMAIN}
+		}
+	}
+
+	# 나머지는 전부 프론트(Next.js)
+	handle {
+		reverse_proxy frontend:3000 {
+			header_up X-Forwarded-Proto https
+		}
+	}
+}

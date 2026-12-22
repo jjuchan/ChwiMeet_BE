@@ -4,6 +4,8 @@ import com.back.global.exception.ServiceException;
 import com.back.global.rsData.RsData;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
 import org.springframework.core.convert.ConversionFailedException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -138,6 +140,22 @@ public class GlobalExceptionHandler {
                         "잘못된 요청입니다."
                 ),
                 BAD_REQUEST
+        );
+    }
+
+    // OpenAI 호출 실패(키 미설정·잔액 부족·장애 등) → AI 기능만 503으로 안내하고 나머지 기능은 정상 동작
+    @ExceptionHandler({NonTransientAiException.class, TransientAiException.class})
+    public ResponseEntity<RsData<Void>> handle(HttpServletRequest request, RuntimeException e) {
+
+        log.warn("AI error at [{} {}]: {}",
+                request.getMethod(), request.getRequestURI(), e.getMessage());
+
+        return new ResponseEntity<>(
+                new RsData<>(
+                        SERVICE_UNAVAILABLE,
+                        "AI 기능은 현재 준비 중입니다. 잠시 후 다시 시도해 주세요."
+                ),
+                SERVICE_UNAVAILABLE
         );
     }
 

@@ -101,6 +101,10 @@ logging:
     org.springframework.security: DEBUG
     com.back: DEBUG
 custom:
+  # 운영 관리자 계정 (prod에서 ProdInitData가 없을 때만 생성). 비밀번호는 .env에만 둠
+  admin:
+    email: ${CUSTOM__ADMIN__EMAIL:}
+    password: ${CUSTOM__ADMIN__PASSWORD:}
   cors:
     allowed-origins: ${CUSTOM__CORS__ALLOWED__ORIGINS}
   jwt:
